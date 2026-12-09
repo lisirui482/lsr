@@ -45,10 +45,10 @@
             <InvalidFlash>1</InvalidFlash>
           </TargetStatus>
           <OutputDirectory>..\..\Output\</OutputDirectory>
-          <OutputName>Hex_ZH</OutputName>
+          <OutputName>流水灯</OutputName>
           <CreateExecutable>1</CreateExecutable>
           <CreateLib>0</CreateLib>
-          <CreateHexFile>0</CreateHexFile>
+          <CreateHexFile>1</CreateHexFile>
           <DebugInformation>1</DebugInformation>
           <BrowseInformation>1</BrowseInformation>
           <ListingPath>..\..\Listing\</ListingPath>
@@ -489,6 +489,11 @@
               <FileName>beep_pattern.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\User\beep_pattern.c</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_led.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\User\bsp_led.c</FilePath>
             </File>
           </Files>
         </Group>

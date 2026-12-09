@@ -1,0 +1,51 @@
+#ifndef __BSP_LED_H
+#define __BSP_LED_H
+
+#include "stm32f10x.h"
+
+/*
+ * 野火指南者原理图：板载 RGB 三色 LED
+ *   R -> PB5
+ *   G -> PB0
+ *   B -> PB1
+ *
+ * 接法：共阳（公共端接 3.3V），IO 输出低电平点亮、高电平熄灭。
+ * ------------------------------------------------------------------
+ * 如果你的板子是共阴（公共端接 GND），只需把下面两个宏对调即可：
+ *   #define LED_ON()    GPIO_SetBits
+ *   #define LED_OFF()   GPIO_ResetBits
+ * 应用层代码完全不用改。
+ */
+#define LED_R_GPIO_PORT   GPIOB
+#define LED_R_GPIO_CLK    RCC_APB2Periph_GPIOB
+#define LED_R_GPIO_PIN    GPIO_Pin_5
+
+#define LED_G_GPIO_PORT   GPIOB
+#define LED_G_GPIO_CLK    RCC_APB2Periph_GPIOB
+#define LED_G_GPIO_PIN    GPIO_Pin_0
+
+#define LED_B_GPIO_PORT   GPIOB
+#define LED_B_GPIO_CLK    RCC_APB2Periph_GPIOB
+#define LED_B_GPIO_PIN    GPIO_Pin_1
+
+/* 共阳：低电平点亮；若改共阴，把下面两行对调 */
+#define LED_ON()          GPIO_ResetBits
+#define LED_OFF()         GPIO_SetBits
+
+/* 7 色定义：R/G/B 三个 bit，1 表示该颜色点亮 */
+#define LED_COLOR_RED      0x01
+#define LED_COLOR_GREEN    0x02
+#define LED_COLOR_BLUE     0x04
+#define LED_COLOR_YELLOW   (LED_COLOR_RED  | LED_COLOR_GREEN)   /* 红+绿 */
+#define LED_COLOR_CYAN     (LED_COLOR_GREEN| LED_COLOR_BLUE)    /* 绿+蓝 */
+#define LED_COLOR_MAGENTA  (LED_COLOR_RED  | LED_COLOR_BLUE)    /* 红+蓝 */
+#define LED_COLOR_WHITE    (LED_COLOR_RED  | LED_COLOR_GREEN | LED_COLOR_BLUE)
+
+void LED_Init(void);
+void LED_Red_On(void);
+void LED_Green_On(void);
+void LED_Blue_On(void);
+void LED_All_Off(void);
+void LED_SetColor(uint8_t color);
+
+#endif /* __BSP_LED_H */
