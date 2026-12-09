@@ -41,11 +41,20 @@
 #define LED_COLOR_MAGENTA  (LED_COLOR_RED  | LED_COLOR_BLUE)    /* 红+蓝 */
 #define LED_COLOR_WHITE    (LED_COLOR_RED  | LED_COLOR_GREEN | LED_COLOR_BLUE)
 
+/* 七色循环参数 */
+#define LED_CYCLE_PERIOD_MS   500    /* 每种颜色点亮时长 */
+
 void LED_Init(void);
 void LED_Red_On(void);
 void LED_Green_On(void);
 void LED_Blue_On(void);
 void LED_All_Off(void);
 void LED_SetColor(uint8_t color);
+
+/* 七色循环控制（软件时基：由主循环每轮调用一次 Process 累加，不占定时器） */
+void LED_Cycle_Start(void);    /* 启动循环：立即显示第一种颜色(红) */
+void LED_Cycle_Stop(void);     /* 停止循环并熄灭 LED */
+uint8_t LED_Cycle_IsOn(void);  /* 返回循环是否在运行 */
+void LED_Cycle_Process(void);  /* 放到 while(1) 中周期调用，配合软件1ms时基换色 */
 
 #endif /* __BSP_LED_H */

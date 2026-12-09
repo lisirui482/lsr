@@ -45,6 +45,8 @@ keilkill.bat
 *.tmp
 *.temp
 *.before_led7
+*.before_key_led
+.backup_nosys/
 
 # IDE specific files
 .idea/

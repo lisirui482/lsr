@@ -45,7 +45,7 @@
             <InvalidFlash>1</InvalidFlash>
           </TargetStatus>
           <OutputDirectory>..\..\Output\</OutputDirectory>
-          <OutputName>流水灯</OutputName>
+          <OutputName>Tmplate</OutputName>
           <CreateExecutable>1</CreateExecutable>
           <CreateLib>0</CreateLib>
           <CreateHexFile>1</CreateHexFile>
@@ -476,9 +476,9 @@
               <FilePath>..\..\User\main.c</FilePath>
             </File>
             <File>
-              <FileName>bsp_systick.c</FileName>
+              <FileName>bsp_delay.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\User\bsp_systick.c</FilePath>
+              <FilePath>..\..\User\bsp_delay.c</FilePath>
             </File>
             <File>
               <FileName>bsp_beep.c</FileName>
@@ -486,14 +486,14 @@
               <FilePath>..\..\User\bsp_beep.c</FilePath>
             </File>
             <File>
-              <FileName>beep_pattern.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\User\beep_pattern.c</FilePath>
-            </File>
-            <File>
               <FileName>bsp_led.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\User\bsp_led.c</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_key.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\User\bsp_key.c</FilePath>
             </File>
           </Files>
         </Group>
