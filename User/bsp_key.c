@@ -1,69 +1,128 @@
 #include "bsp_key.h"
-#include "bsp_delay.h"
 
 /*
- * 每个按键记录上一次扫描到的“稳定状态”（1=按下，0=未按下，已按有效电平归一化），
- * 用于识别按下沿。初值置为“未按下”，避免上电时误触发一次。
+ * 中断版按键驱动
+ * ------------------------------------------------------------------
+ * 按键动作不再靠主循环轮询，而是由 EXTI 外部中断即时捕获按下沿。
+ * 中断服务函数只做两件事：置事件标志 + 加锁消抖，不做任何延时。
+ * 主循环通过 KEYx_PressEvent() 取走事件，再执行 LED / 蜂鸣器动作。
  */
-static uint8_t s_key1_last = 0;
-static uint8_t s_key2_last = 0;
+static volatile uint8_t s_key1Event = 0;
+static volatile uint8_t s_key2Event = 0;
+static volatile uint8_t s_key1Lock  = 0;   /* >0 表示处于消抖锁定，忽略新的按下沿 */
+static volatile uint8_t s_key2Lock  = 0;
 
 /**
- * @brief  按键 GPIO 初始化
- * @note   KEY1=PA0、KEY2=PC13；原理图上 4.7K 下拉到 GND、按键另一端接 3V3，
- *         所以内部配成下拉输入（IPD），按键按下时读到高电平。
+ * @brief  配置单个按键的 GPIO + EXTI + NVIC
  */
-void KEY_Init(void)
+static void KEY_InitOne(GPIO_TypeDef* port, uint16_t pin, uint32_t clk,
+                        uint8_t portSource, uint8_t pinSource,
+                        uint32_t extiLine, IRQn_Type irqn)
 {
     GPIO_InitTypeDef GPIO_InitStructure;
+    EXTI_InitTypeDef EXTI_InitStructure;
+    NVIC_InitTypeDef NVIC_InitStructure;
 
-    /* 开启 GPIOA、GPIOC 时钟 */
-    RCC_APB2PeriphClockCmd(KEY1_GPIO_CLK | KEY2_GPIO_CLK, ENABLE);
+    RCC_APB2PeriphClockCmd(clk | RCC_APB2Periph_AFIO, ENABLE);
 
-    GPIO_InitStructure.GPIO_Mode  = GPIO_Mode_IPD;   /* 下拉输入（外部已有4.7K下拉，按下接3V3为高） */
+    /* 外部已有 4.7K 下拉，内部也配下拉输入；按下接 3V3 读到高电平 */
+    GPIO_InitStructure.GPIO_Pin   = pin;
+    GPIO_InitStructure.GPIO_Mode  = GPIO_Mode_IPD;
     GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_Init(port, &GPIO_InitStructure);
 
-    GPIO_InitStructure.GPIO_Pin = KEY1_GPIO_PIN;
-    GPIO_Init(KEY1_GPIO_PORT, &GPIO_InitStructure);
+    /* GPIO 引脚映射到对应 EXTI 线 */
+    GPIO_EXTILineConfig(portSource, pinSource);
 
-    GPIO_InitStructure.GPIO_Pin = KEY2_GPIO_PIN;
-    GPIO_Init(KEY2_GPIO_PORT, &GPIO_InitStructure);
+    EXTI_InitStructure.EXTI_Line    = extiLine;
+    EXTI_InitStructure.EXTI_Mode    = EXTI_Mode_Interrupt;
+    EXTI_InitStructure.EXTI_Trigger = EXTI_Trigger_Rising;   /* 高电平有效，上升沿触发 */
+    EXTI_InitStructure.EXTI_LineCmd = ENABLE;
+    EXTI_Init(&EXTI_InitStructure);
 
-    s_key1_last = 0;   /* 归一化状态：0 = 未按下 */
-    s_key2_last = 0;
+    NVIC_InitStructure.NVIC_IRQChannel                   = irqn;
+    NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 1;
+    NVIC_InitStructure.NVIC_IRQChannelSubPriority        = 1;
+    NVIC_InitStructure.NVIC_IRQChannelCmd                = ENABLE;
+    NVIC_Init(&NVIC_InitStructure);
+}
+
+void KEY_EXTI_Init(void)
+{
+    KEY_InitOne(KEY1_GPIO_PORT, KEY1_GPIO_PIN, KEY1_GPIO_CLK,
+                KEY1_PORT_SOURCE, KEY1_PIN_SOURCE, KEY1_EXTI_LINE, KEY1_IRQn);
+
+    KEY_InitOne(KEY2_GPIO_PORT, KEY2_GPIO_PIN, KEY2_GPIO_CLK,
+                KEY2_PORT_SOURCE, KEY2_PIN_SOURCE, KEY2_EXTI_LINE, KEY2_IRQn);
 }
 
 /**
- * @brief  单个按键的按下沿检测（轮询 + 软件消抖）
- * @param  port/pin : 按键所在 GPIO
- * @param  last     : 该按键上一次的稳定状态（静态变量地址）
- * @retval 1 = 本次检测到一次新的按下沿；0 = 无事件
- * @note   只在“未按下 -> 按下”的跳变沿返回 1，按住不放不会连跳；
- *         消抖用 bsp_delay 的纯软件延时 Delay_ms，不使用任何定时器/定时器中断。
+ * @brief  K1 中断服务程序：PA0 -> EXTI0
  */
-static uint8_t KEY_PressEvent(GPIO_TypeDef* port, uint16_t pin, uint8_t *last)
+void EXTI0_IRQHandler(void)
 {
-    uint8_t now = (GPIO_ReadInputDataBit(port, pin) == KEY_PRESSED) ? 1 : 0;
-    uint8_t event = 0;
-
-    /* 只关心“未按下(0) -> 按下(1)”的按下沿 */
-    if ((*last == 0) && (now == 1)) {
-        Delay_ms(KEY_DEBOUNCE_MS);          /* 短延时消抖 */
-        if (GPIO_ReadInputDataBit(port, pin) == KEY_PRESSED) {
-            event = 1;                      /* 确认确实按下，产生一次事件 */
+    if (EXTI_GetITStatus(KEY1_EXTI_LINE) != RESET)
+    {
+        if (s_key1Lock == 0)              /* 消抖锁定期间忽略抖动造成的重复沿 */
+        {
+            s_key1Event = 1;
+            s_key1Lock  = KEY_DEBOUNCE_LOOPS;
         }
+        EXTI_ClearITPendingBit(KEY1_EXTI_LINE);
     }
+}
 
-    *last = now;                            /* 记录本次状态，供下次比较 */
-    return event;
+/**
+ * @brief  K2 中断服务程序：PC13 -> EXTI13，与 EXTI10~15 共用入口
+ */
+void EXTI15_10_IRQHandler(void)
+{
+    if (EXTI_GetITStatus(KEY2_EXTI_LINE) != RESET)
+    {
+        if (s_key2Lock == 0)
+        {
+            s_key2Event = 1;
+            s_key2Lock  = KEY_DEBOUNCE_LOOPS;
+        }
+        EXTI_ClearITPendingBit(KEY2_EXTI_LINE);
+    }
 }
 
 uint8_t KEY1_PressEvent(void)
 {
-    return KEY_PressEvent(KEY1_GPIO_PORT, KEY1_GPIO_PIN, &s_key1_last);
+    uint8_t event = s_key1Event;
+    if (event)
+    {
+        __disable_irq();
+        s_key1Event = 0;
+        __enable_irq();
+    }
+    return event;
 }
 
 uint8_t KEY2_PressEvent(void)
 {
-    return KEY_PressEvent(KEY2_GPIO_PORT, KEY2_GPIO_PIN, &s_key2_last);
+    uint8_t event = s_key2Event;
+    if (event)
+    {
+        __disable_irq();
+        s_key2Event = 0;
+        __enable_irq();
+    }
+    return event;
+}
+
+/**
+ * @brief  消抖锁定倒计时（主循环每轮调用一次，配合 1ms 软件延时约 20ms）
+ */
+void KEY_Debounce_Process(void)
+{
+    if (s_key1Lock)
+    {
+        s_key1Lock--;
+    }
+    if (s_key2Lock)
+    {
+        s_key2Lock--;
+    }
 }
