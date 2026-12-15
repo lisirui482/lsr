@@ -12,8 +12,8 @@
  * 接法：共阳（公共端接 3.3V），IO 输出低电平点亮、高电平熄灭。
  * ------------------------------------------------------------------
  * 如果你的板子是共阴（公共端接 GND），只需把下面两个宏对调即可：
- *   #define LED_ON()    GPIO_SetBits
- *   #define LED_OFF()   GPIO_ResetBits
+ *   #define LED_ON(port, pin)    GPIO_SetBits(port, pin)
+ *   #define LED_OFF(port, pin)   GPIO_ResetBits(port, pin)
  * 应用层代码完全不用改。
  */
 #define LED_R_GPIO_PORT   GPIOB
@@ -29,8 +29,8 @@
 #define LED_B_GPIO_PIN    GPIO_Pin_1
 
 /* 共阳：低电平点亮；若改共阴，把下面两行对调 */
-#define LED_ON()          GPIO_ResetBits
-#define LED_OFF()         GPIO_SetBits
+#define LED_ON(port, pin)    GPIO_ResetBits((port), (pin))
+#define LED_OFF(port, pin)   GPIO_SetBits((port), (pin))
 
 /* 7 色定义：R/G/B 三个 bit，1 表示该颜色点亮 */
 #define LED_COLOR_RED      0x01
