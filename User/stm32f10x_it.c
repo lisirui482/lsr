@@ -106,12 +106,13 @@ void UsageFault_Handler(void)
 
 /**
   * @brief  This function handles SVCall exception.
-  * @param  None
-  * @retval None
+  * @note   【FreeRTOS】已由 vPortSVCHandler 接管（在 FreeRTOSConfig.h 中
+  *         通过 #define vPortSVCHandler SVC_Handler 映射），此处必须保持注释，
+  *         否则会出现 SVC_Handler 重复定义。
   */
-void SVC_Handler(void)
+/* void SVC_Handler(void)
 {
-}
+} */
 
 /**
   * @brief  This function handles Debug Monitor exception.
@@ -124,12 +125,13 @@ void DebugMon_Handler(void)
 
 /**
   * @brief  This function handles PendSVC exception.
-  * @param  None
-  * @retval None
+  * @note   【FreeRTOS】已由 xPortPendSVHandler 接管（在 FreeRTOSConfig.h 中
+  *         通过 #define xPortPendSVHandler PendSV_Handler 映射），此处必须保持注释，
+  *         否则会出现 PendSV_Handler 重复定义。
   */
-void PendSV_Handler(void)
+/* void PendSV_Handler(void)
 {
-}
+} */
 
 /**
   * @brief  This function handles SysTick Handler.

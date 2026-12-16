@@ -20,13 +20,15 @@ void SysTick_Init(void)
 
 /**
  * @brief  SysTick 中断服务函数
- * @note   标准库模板中 stm32f10x_it.c 里若已有一个空的 SysTick_Handler，
- *         请把它删除或注释掉，否则会出现重复定义。
+ * @note   【FreeRTOS】SysTick 已由内核 xPortSysTickHandler 接管
+ *         （在 FreeRTOSConfig.h 中映射为 SysTick_Handler），此处必须保持注释，
+ *         否则一旦本文件被加入工程就会出现 SysTick_Handler 重复定义。
+ *         本 bsp_systick.c 当前未加入工程；保留其余函数仅为兼容旧代码。
  */
-void SysTick_Handler(void)
+/* void SysTick_Handler(void)
 {
     s_tick_ms++;
-}
+} */
 
 uint32_t SysTick_GetTick(void)
 {
